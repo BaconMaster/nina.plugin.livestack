@@ -15,8 +15,24 @@ jobs:
         run: |
           git submodule update --init --depth 1 nina.plugin.livestack.test/External
           git -C nina.plugin.livestack.test/External lfs pull --include "x64/**"
+      - name: Build tests and add the native libraries that N.I.N.A. normally provides
+        run: |
+          dotnet build nina.plugin.livestack.test/nina.plugin.livestack.test.csproj -c Release -p:SkipPluginDeploy=true
+          $out = "nina.plugin.livestack.test/bin/Release/net8.0-windows7.0"
+          $ext = "nina.plugin.livestack.test/External"
+          New-Item -ItemType Directory -Force "$out/External/x64" | Out-Null
+          foreach ($d in "Cfitsio", "NOVAS", "SOFA") { Copy-Item "$ext/x64/$d" "$out/External/x64/" -Recurse -Force }
+          Copy-Item "$ext/JPLEPH" "$out/External/" -Force
+          Get-ChildItem "$ext/x64/VCRedis" -Recurse -Filter *.dll | Copy-Item -Destination $out -Force
+          Get-ChildItem "$ext/x64/VCRedis" -Recurse -Filter *.dll | Copy-Item -Destination "$out/External/x64/Cfitsio" -Force
+          Get-ChildItem $out -Filter *.dll | Where-Object Name -match "cfitsio|zlib|pthread|msvc|vcrun" | Select-Object Name, Length
+          $dumpbin = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -find "**/Hostx64/x64/dumpbin.exe" | Select-Object -First 1
+          & $dumpbin /dependents "$out/cfitsionative.dll"
+          & $dumpbin /dependents "$out/pthreadVC2.dll"
+          & $dumpbin /dependents "$out/zlib.dll"
+          exit 0
       - name: Test
-        run: dotnet test nina.plugin.livestack.test/nina.plugin.livestack.test.csproj -c Release -p:SkipPluginDeploy=true --logger "console;verbosity=normal" --logger "trx;LogFileName=tests.trx" --results-directory results
+        run: dotnet test --no-build nina.plugin.livestack.test/nina.plugin.livestack.test.csproj -c Release -p:SkipPluginDeploy=true --logger "console;verbosity=normal" --logger "trx;LogFileName=tests.trx" --results-directory results
       - name: Build plugin
         if: always()
         run: dotnet build nina.plugin.livestack.csproj -c Release -p:SkipPluginDeploy=true -o plugin
