@@ -31,8 +31,14 @@ jobs:
           & $dumpbin /dependents "$out/pthreadVC2.dll"
           & $dumpbin /dependents "$out/zlib.dll"
           exit 0
-      - name: Test
-        run: dotnet test --no-build nina.plugin.livestack.test/nina.plugin.livestack.test.csproj -c Release -p:SkipPluginDeploy=true --logger "console;verbosity=normal" --logger "trx;LogFileName=tests.trx" --results-directory results
+      - name: Make practice frames
+        run: |
+          pip install -q numpy
+          mkdir practice
+          python tools-test/make_frames.py practice
+          "PRACTICE_FRAMES=$PWD/practice" >> $env:GITHUB_ENV
+      - name: Test practice frames
+        run: dotnet test --no-build --filter PracticeFrames --logger "console;verbosity=detailed" nina.plugin.livestack.test/nina.plugin.livestack.test.csproj -c Release -p:SkipPluginDeploy=true --logger "trx;LogFileName=tests.trx" --results-directory results
       - name: Build plugin
         if: always()
         run: dotnet build nina.plugin.livestack.csproj -c Release -p:SkipPluginDeploy=true -o plugin
@@ -45,3 +51,4 @@ jobs:
             plugin/nina.plugin.livestack.pdb
             plugin/MathNet.Numerics.dll
             results/
+            practice/
