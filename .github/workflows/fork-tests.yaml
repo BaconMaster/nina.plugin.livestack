@@ -1,0 +1,31 @@
+# Only for checking the change on Windows in this fork. Not part of the pull request.
+name: Fork tests
+on:
+  push:
+    branches: ['test/**']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch native libraries
+        run: |
+          git submodule update --init --depth 1 nina.plugin.livestack.test/External
+          git -C nina.plugin.livestack.test/External lfs pull --include "x64/**"
+      - name: Test
+        run: dotnet test nina.plugin.livestack.test/nina.plugin.livestack.test.csproj -c Release -p:SkipPluginDeploy=true --logger "console;verbosity=normal" --logger "trx;LogFileName=tests.trx" --results-directory results
+      - name: Build plugin
+        if: always()
+        run: dotnet build nina.plugin.livestack.csproj -c Release -p:SkipPluginDeploy=true -o plugin
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: livestack-filter-split
+          path: |
+            plugin/nina.plugin.livestack.dll
+            plugin/nina.plugin.livestack.pdb
+            plugin/MathNet.Numerics.dll
+            results/
