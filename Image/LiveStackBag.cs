@@ -24,8 +24,11 @@ namespace NINA.Plugin.Livestack.Image {
         public static readonly string GREEN_OSC = "G_OSC";
         public static readonly string BLUE_OSC = "B_OSC";
 
-        public LiveStackBag(string target, string filter, ImageProperties properties, ImageMetaData metaData, List<Accord.Point> referenceStars) {
-            Filter = filter;
+        /// <param name="oscFilter">Filter in front of a one-shot color sensor. Leave null for mono stacks and for color stacks that are not separated by filter.</param>
+        public LiveStackBag(string target, string filter, ImageProperties properties, ImageMetaData metaData, List<Accord.Point> referenceStars, string oscFilter = null) {
+            Filter = string.IsNullOrEmpty(oscFilter) ? filter : $"{oscFilter}_{filter}";
+            OscChannel = filter == RED_OSC || filter == GREEN_OSC || filter == BLUE_OSC ? filter : null;
+            OscFilter = string.IsNullOrEmpty(oscFilter) ? null : oscFilter;
             Target = target;
             Properties = properties;
             MetaData = metaData;
@@ -68,6 +71,12 @@ namespace NINA.Plugin.Livestack.Image {
         }
 
         public string Filter { get; }
+
+        /// <summary>R_OSC, G_OSC or B_OSC for a one-shot color channel, otherwise null.</summary>
+        public string OscChannel { get; }
+
+        /// <summary>The filter this one-shot color stack is limited to, or null when it is not separated by filter.</summary>
+        public string OscFilter { get; }
 
         public string Target { get; }
         public int ImageCount { get; private set; }

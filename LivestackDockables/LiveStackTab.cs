@@ -80,6 +80,14 @@ namespace NINA.Plugin.Livestack.LivestackDockables {
 
         public ImageProperties Properties => bag.Properties;
 
+        internal string OscChannel => bag.OscChannel;
+
+        internal string OscFilter => bag.OscFilter;
+
+        internal bool IsSameOscGroup(LiveStackTab other) {
+            return OscChannel != null && other.OscChannel != null && Target == other.Target && OscFilter == other.OscFilter;
+        }
+
         public LiveStackTab(IProfileService profileService, LiveStackBag bag) : base(profileService) {
             this.target = bag.Target;
             this.filter = bag.Filter;

@@ -31,6 +31,7 @@
     <s:String x:Key="BrowseWorkingDirectoryTooltip">Browse for the working directory used by Livestack.</s:String>
     <s:String x:Key="UseBiasForLightsTooltip">When enabled, Livestack applies matching bias masters while calibrating light and snapshot frames.</s:String>
     <s:String x:Key="HotpixelRemovalTooltip">Applies hot-pixel cleanup after calibration and before the frame is added to the stack.</s:String>
+    <s:String x:Key="SeparateOscStacksByFilterTooltip">One-shot color cameras only. When enabled, each filter gets its own red, green, blue and RGB stacks for a target. Turn it off to combine all filters of a target into one color stack.</s:String>
     <s:String x:Key="SaveCalibratedFlatsTooltip">Keeps the calibrated flat FITS files created by Stack flats. When off, they are deleted after the flat master is generated.</s:String>
     <s:String x:Key="SaveCalibratedLightsTooltip">Saves calibrated light FITS files in the working directory under calibrated\light.</s:String>
     <s:String x:Key="SaveStackedLightsTooltip">Automatically saves updated stack output in the working directory. Monochrome and channel stacks are saved as FITS files, and RGB combination stacks are saved as PNG files.</s:String>
@@ -129,6 +130,22 @@
                             HorizontalAlignment="Left"
                             IsChecked="{Binding HotpixelRemoval, Mode=TwoWay}"
                             ToolTip="{StaticResource HotpixelRemovalTooltip}" />
+                    </Grid>
+                    <Grid Margin="0,5,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="Livestack_Label" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Text="Separate color stacks by filter?"
+                            ToolTip="{StaticResource SeparateOscStacksByFilterTooltip}" />
+                        <CheckBox
+                            Grid.Column="1"
+                            Margin="5,0,0,0"
+                            HorizontalAlignment="Left"
+                            IsChecked="{Binding SeparateOscStacksByFilter, Mode=TwoWay}"
+                            ToolTip="{StaticResource SeparateOscStacksByFilterTooltip}" />
                     </Grid>
                     <Grid Margin="0,5,0,0">
                         <Grid.ColumnDefinitions>
@@ -655,7 +672,7 @@
                             TextWrapping="Wrap" />
                         <TextBlock
                             Margin="0,4,0,0"
-                            Text="For one-shot color data, Livestack creates separate red, green, and blue stack tabs and also creates an RGB combination tab for the same target."
+                            Text="For one-shot color data, Livestack creates separate red, green, and blue stack tabs and also creates an RGB combination tab for the same target. Each filter gets its own set of these tabs unless Separate color stacks by filter is off."
                             TextWrapping="Wrap" />
 
                         <TextBlock

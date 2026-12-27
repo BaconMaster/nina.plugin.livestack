@@ -32,6 +32,8 @@ namespace NINA.Plugin.Livestack.LivestackDockables {
 
         public ColorCombinationTab(IProfileService profileService, LiveStackTab red, LiveStackTab green, LiveStackTab blue, bool channelsAlreadyAligned = false) : base(profileService) {
             this.Target = red.Target;
+            // Channels of one separated OSC filter keep that filter in the name. Every other combination stays "RGB".
+            this.Filter = red.OscFilter != null && red.IsSameOscGroup(green) && red.IsSameOscGroup(blue) ? $"{red.OscFilter}_RGB" : "RGB";
             this.profileService = profileService;
             this.red = red;
             this.green = green;
@@ -72,7 +74,7 @@ namespace NINA.Plugin.Livestack.LivestackDockables {
 
         public string Target { get; }
 
-        public string Filter => "RGB";
+        public string Filter { get; }
 
         [ObservableProperty]
         private bool locked;

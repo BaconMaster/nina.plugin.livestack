@@ -86,6 +86,16 @@ namespace NINA.Plugin.Livestack {
             }
         }
 
+        public bool SeparateOscStacksByFilter {
+            get {
+                return PluginSettings.GetValueBoolean(nameof(SeparateOscStacksByFilter), true);
+            }
+            set {
+                PluginSettings.SetValueBoolean(nameof(SeparateOscStacksByFilter), value);
+                RaisePropertyChanged();
+            }
+        }
+
         public bool UseBiasForLights {
             get {
                 return PluginSettings.GetValueBoolean(nameof(UseBiasForLights), true);

@@ -1,5 +1,10 @@
 # Livestack
 
+## Unreleased
+
+- One-shot color (OSC) frames are now stacked separately for each filter, the same way as mono frames. For example, frames taken through a dual-narrowband filter no longer mix with broadband frames of the same target. The filter is added to the tab and file names, such as "LExtreme_R_OSC" and "LExtreme_RGB". Frames without a filter name keep the previous names.
+- Added the "Separate color stacks by filter?" option, on by default. Turn it off to combine all filters of a target into one color stack as before.
+
 ## 1.1.6.0
 
 - Calibration master selection now considers camera binning for bias, dark and flat masters, with an "Ignore" option when binning does not need to match.

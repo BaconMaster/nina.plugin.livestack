@@ -157,9 +157,8 @@ namespace NINA.Plugin.Livestack.LivestackDockables {
         [RelayCommand]
         private async Task RemoveTab(IStackTab tab) {
             HashSet<IStackTab> removed = new() { tab };
-            if (tab.Filter == LiveStackBag.RED_OSC || tab.Filter == LiveStackBag.GREEN_OSC || tab.Filter == LiveStackBag.BLUE_OSC) {
-                foreach (LiveStackTab channelTab in Tabs.OfType<LiveStackTab>().Where(x => x.Target == tab.Target
-                    && (x.Filter == LiveStackBag.RED_OSC || x.Filter == LiveStackBag.GREEN_OSC || x.Filter == LiveStackBag.BLUE_OSC))) {
+            if (tab is LiveStackTab closedTab) {
+                foreach (LiveStackTab channelTab in Tabs.OfType<LiveStackTab>().Where(closedTab.IsSameOscGroup)) {
                     removed.Add(channelTab);
                 }
             }
@@ -278,17 +277,23 @@ namespace NINA.Plugin.Livestack.LivestackDockables {
         private LiveStackTab GetOrCreateStackBag(LiveStackItem item) {
             var target = string.IsNullOrWhiteSpace(item.Target) ? LiveStackBag.NOTARGET : item.Target;
             var filter = string.IsNullOrWhiteSpace(item.Filter) ? LiveStackBag.NOFILTER : item.Filter;
-            if (item.IsBayered) { filter = LiveStackBag.RED_OSC; }
+            string oscFilter = null;
+            if (item.IsBayered) {
+                // Without a filter name there is nothing to separate, so the plain channel names stay in use.
+                oscFilter = LivestackMediator.Plugin.SeparateOscStacksByFilter && filter != LiveStackBag.NOFILTER ? filter : null;
+                filter = LiveStackBag.RED_OSC;
+            }
 
-            var tab = Tabs.FirstOrDefault(x => x is LiveStackTab && x.Filter == filter && x.Target == target);
+            LiveStackTab tab = item.IsBayered
+                ? Tabs.OfType<LiveStackTab>().FirstOrDefault(x => x.OscChannel == filter && x.OscFilter == oscFilter && x.Target == target)
+                : Tabs.OfType<LiveStackTab>().FirstOrDefault(x => x.Filter == filter && x.Target == target);
             if (tab == null) {
                 List<Accord.Point> stars = null;
-                var bag = new LiveStackBag(target, filter, GetFrameProperties(item), item.MetaData, stars);
+                var bag = new LiveStackBag(target, filter, GetFrameProperties(item), item.MetaData, stars, oscFilter);
                 tab = new LiveStackTab(profileService, bag);
                 Tabs.Add(tab);
-                return tab as LiveStackTab;
             }
-            return tab as LiveStackTab;
+            return tab;
         }
 
         private async Task<bool> StackMono(ImageBufferLease theImageArray, LiveStackItem item, LiveStackTab tab, Guid correlation, CancellationToken token) {
@@ -343,8 +348,8 @@ namespace NINA.Plugin.Livestack.LivestackDockables {
             AlignmentStarCatalog stars = LivestackMediator.GetImageTransformer().PrepareAlignmentStars(redChannelStarList, item.Width, item.Height);
 
             var imageProperties = GetFrameProperties(item);
-            var greenTab = Tabs.OfType<LiveStackTab>().FirstOrDefault(x => x.Filter == LiveStackBag.GREEN_OSC && x.Target == redTab.Target);
-            var blueTab = Tabs.OfType<LiveStackTab>().FirstOrDefault(x => x.Filter == LiveStackBag.BLUE_OSC && x.Target == redTab.Target);
+            var greenTab = Tabs.OfType<LiveStackTab>().FirstOrDefault(x => x.OscChannel == LiveStackBag.GREEN_OSC && x.IsSameOscGroup(redTab));
+            var blueTab = Tabs.OfType<LiveStackTab>().FirstOrDefault(x => x.OscChannel == LiveStackBag.BLUE_OSC && x.IsSameOscGroup(redTab));
             if ((greenTab != null && !greenTab.IsCompatible(imageProperties)) || (blueTab != null && !blueTab.IsCompatible(imageProperties))) {
                 LogAlignment(AlignmentResult.Rejected("OSC channel dimensions or capture settings differ from the reference."), item);
                 return false;
@@ -352,8 +357,8 @@ namespace NINA.Plugin.Livestack.LivestackDockables {
 
             bool newGreen = greenTab == null;
             bool newBlue = blueTab == null;
-            greenTab ??= new LiveStackTab(profileService, new LiveStackBag(redTab.Target, LiveStackBag.GREEN_OSC, imageProperties, item.MetaData, null));
-            blueTab ??= new LiveStackTab(profileService, new LiveStackBag(redTab.Target, LiveStackBag.BLUE_OSC, imageProperties, item.MetaData, null));
+            greenTab ??= new LiveStackTab(profileService, new LiveStackBag(redTab.Target, LiveStackBag.GREEN_OSC, imageProperties, item.MetaData, null, redTab.OscFilter));
+            blueTab ??= new LiveStackTab(profileService, new LiveStackBag(redTab.Target, LiveStackBag.BLUE_OSC, imageProperties, item.MetaData, null, redTab.OscFilter));
 
             // Solve once in red and reserve all three channels before committing their pixels.
             AlignmentResult alignment = redTab.AlignAndAddOsc(greenTab, blueTab, channels.Red, channels.Green, channels.Blue, imageProperties, stars, token);
@@ -372,13 +377,22 @@ namespace NINA.Plugin.Livestack.LivestackDockables {
             await greenTab.Refresh(token);
             await blueTab.Refresh(token);
 
-            var colorTab = Tabs.Where(x => x is ColorCombinationTab && x.Target == redTab.Target).FirstOrDefault() as ColorCombinationTab;
-            if (colorTab == null) {
-                colorTab = new ColorCombinationTab(profileService, redTab, greenTab, blueTab, channelsAlreadyAligned: true);
-                Tabs.Add(colorTab);
+            if (!GetColorTabs(redTab).Any()) {
+                Tabs.Add(new ColorCombinationTab(profileService, redTab, greenTab, blueTab, channelsAlreadyAligned: true));
             }
             SaveAndPublishStacks(item, correlation, redTab, greenTab, blueTab);
             return true;
+        }
+
+        /// <summary>Finds the color combinations to update after a frame was added to the given stack.</summary>
+        private List<ColorCombinationTab> GetColorTabs(LiveStackTab tab) {
+            IEnumerable<ColorCombinationTab> colorTabs = Tabs.OfType<ColorCombinationTab>().Where(x => x.Target == tab.Target);
+            if (tab.OscChannel == null) {
+                return colorTabs.Take(1).ToList();
+            }
+            // One target can have a combination per filter. Only those built from this filter's channels have new data.
+            List<LiveStackTab> channels = Tabs.OfType<LiveStackTab>().Where(tab.IsSameOscGroup).ToList();
+            return colorTabs.Where(x => channels.Any(x.UsesSource)).ToList();
         }
 
         private void SaveAndPublishStacks(LiveStackItem item, Guid correlation, params LiveStackTab[] tabs) {
@@ -419,8 +433,7 @@ namespace NINA.Plugin.Livestack.LivestackDockables {
                     return false;
                 }
 
-                var colorTab = Tabs.Where(x => x is ColorCombinationTab && x.Target == tab.Target).FirstOrDefault() as ColorCombinationTab;
-                if (colorTab != null) {
+                foreach (ColorCombinationTab colorTab in GetColorTabs(tab)) {
                     colorTab.MarkDirty();
                     // Broker subscribers need a current RGB image regardless of tab selection.
                     StatusUpdate("Refreshing color combined stack", item);

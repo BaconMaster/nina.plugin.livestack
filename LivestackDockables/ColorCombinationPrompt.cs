@@ -1,4 +1,5 @@
 ﻿using NINA.Core.Utility;
+using NINA.Plugin.Livestack.Image;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,6 +27,16 @@ namespace NINA.Plugin.Livestack.LivestackDockables {
 
             FilterTabs = allTabs.Where(x => x is not ColorCombinationTab && x.Target == target).ToList();
 
+            LiveStackTab oscRed = FilterTabs.OfType<LiveStackTab>().FirstOrDefault(x => x.OscChannel == LiveStackBag.RED_OSC);
+            if (oscRed != null && FilterTabs.OfType<LiveStackTab>().All(x => x.OscChannel != null)) {
+                // Preselect three channels of the same filter. The names alone are too similar to tell the filters apart.
+                RedChannel = oscRed;
+                GreenChannel = FilterTabs.OfType<LiveStackTab>().FirstOrDefault(x => x.OscChannel == LiveStackBag.GREEN_OSC && x.IsSameOscGroup(oscRed));
+                BlueChannel = FilterTabs.OfType<LiveStackTab>().FirstOrDefault(x => x.OscChannel == LiveStackBag.BLUE_OSC && x.IsSameOscGroup(oscRed));
+                RaiseChannelsChanged();
+                return;
+            }
+
             var distanceRed = int.MaxValue;
             var distanceHa = int.MaxValue;
             for (int i = 0; i < FilterTabs.Count; i++) {
@@ -49,6 +60,10 @@ namespace NINA.Plugin.Livestack.LivestackDockables {
                 }
             }
 
+            RaiseChannelsChanged();
+        }
+
+        private void RaiseChannelsChanged() {
             RaisePropertyChanged(nameof(FilterTabs));
             RaisePropertyChanged(nameof(RedChannel));
             RaisePropertyChanged(nameof(BlueChannel));
